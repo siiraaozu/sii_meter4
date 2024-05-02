@@ -1,0 +1,67 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SII-Meter Prototype</title>
+<style>
+  body { margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; background: #333; }
+  canvas { border: 1px solid #fff; }
+</style>
+</head>
+<body>
+<canvas id="siiCanvas"></canvas>
+<script>
+// 変数定義
+const numberSize = { width: 122, height: 186 };
+const backgroundSize = { width: 1358, height: 224 };
+//1の位の数字の"右上"の位置
+const wholeNumPosition = { x: 1238, y: 30 };
+const spacing = 11;
+const number = 12345;
+
+// Canvas要素とコンテキストの取得
+const canvas = document.getElementById('siiCanvas');
+const ctx = canvas.getContext('2d');
+
+// Canvasのサイズ設定
+canvas.width = backgroundSize.width;
+canvas.height = backgroundSize.height;
+
+// 画像を読み込む関数
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+// 数字画像と背景画像を描画する関数
+async function drawImages() {
+  // 背景画像（黒）を描画
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, backgroundSize.width, backgroundSize.height);
+
+  // 背景画像を描画
+  const image = await loadImage('sii-meter3.1.png');
+  ctx.drawImage(image, 0, 0, backgroundSize.width, backgroundSize.height);
+
+  // 整数を文字列に変換し、各文字（数字）に対して処理
+  const numbers = number.toString().split('');
+  let xPosition = wholeNumPosition.x - numberSize.width;
+
+  for (const num of numbers.reverse()) {
+    const image = await loadImage('num/'+num + 'p.png');
+    ctx.drawImage(image, xPosition, wholeNumPosition.y, numberSize.width, numberSize.height);
+    xPosition -= numberSize.width + spacing;
+  }
+}
+
+// 画像描画の実行
+drawImages().catch(console.error);
+</script>
+</body>
+</html>
