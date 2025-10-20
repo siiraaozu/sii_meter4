@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,7 +6,12 @@
 <title>SII-Meter Prototype</title>
 <style>
   body { margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; background: #333; }
-  canvas { border: 1px solid #fff; }
+  canvas {
+    border: 1px solid #fff;
+    width: 100%;        /* ← 画面幅にフィット */
+    height: auto;       /* ← 縦横比を保持して縮小 */
+    max-width: 100vw;   /* ← ビューポートの幅を超えないよう制限 */
+  }
 </style>
 </head>
 <body>
@@ -19,7 +23,7 @@ const backgroundSize = { width: 1358, height: 224 };
 //1の位の数字の"右上"の位置
 const wholeNumPosition = { x: 1238, y: 30 };
 const spacing = 11;
-const number = 12345;
+const number = parseInt(localStorage.getItem("workCount") || "0"); // ← ここを変更
 
 // Canvas要素とコンテキストの取得
 const canvas = document.getElementById('siiCanvas');
@@ -46,15 +50,18 @@ async function drawImages() {
   ctx.fillRect(0, 0, backgroundSize.width, backgroundSize.height);
 
   // 背景画像を描画
-  const image = await loadImage('sii-meter3.1.png');
+  const bg_local = 'bg/sii-meter3.1.png';
+  const bg_remote = 'https://drive.google.com/file/d/1LwsyH3b6JPtY5PTz3Hsf01uf9cg-xoSQ/view?usp=drive_link';
+  const image = await loadImage(bg_local);
   ctx.drawImage(image, 0, 0, backgroundSize.width, backgroundSize.height);
 
   // 整数を文字列に変換し、各文字（数字）に対して処理
   const numbers = number.toString().split('');
   let xPosition = wholeNumPosition.x - numberSize.width;
 
-  for (const num of numbers.reverse()) {
-    const image = await loadImage('num/'+num + 'p.png');
+  const suffixes = ['y', 'b', 'p', 'br', 'g'];  // 各位に対応する接尾辞
+  for (let i = 0; i < numbers.length; i++) {
+    const image = await loadImage("num/" + numbers[numbers.length - 1 - i] + suffixes[i] + '.png');
     ctx.drawImage(image, xPosition, wholeNumPosition.y, numberSize.width, numberSize.height);
     xPosition -= numberSize.width + spacing;
   }
@@ -62,6 +69,19 @@ async function drawImages() {
 
 // 画像描画の実行
 drawImages().catch(console.error);
+
+// 画面クリックで入力フォームを表示し、workCountを更新・保存
+document.body.addEventListener("click", () => {
+  const input = prompt("お仕事回数を入力してください（整数）:");
+  const parsed = parseInt(input);
+  if (!isNaN(parsed) && parsed >= 0) {
+    localStorage.setItem("workCount", parsed.toString());
+    location.reload(); // 再描画のためリロード
+  } else if (input !== null) {
+    alert("無効な値です。0以上の整数を入力してください。");
+  }
+});
+
 </script>
 </body>
 </html>
