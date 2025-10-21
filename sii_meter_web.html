@@ -20,8 +20,8 @@
 // 変数定義
 const numberSize = { width: 122, height: 186 };
 const backgroundSize = { width: 1358, height: 224 };
-//1の位の数字の"右上"の位置
-const wholeNumPosition = { x: 1238, y: 30 };
+//1の位の数字の"左上"の位置
+const place1NumberPosition = { x: 1116, y: 30 };
 const spacing = 11;
 const number = parseInt(localStorage.getItem("workCount") || "0"); // ← ここを変更
 
@@ -57,12 +57,12 @@ async function drawImages() {
 
   // 整数を文字列に変換し、各文字（数字）に対して処理
   const numbers = number.toString().split('');
-  let xPosition = wholeNumPosition.x - numberSize.width;
+  let xPosition = place1NumberPosition.x;
 
-  const suffixes = ['y', 'b', 'p', 'br', 'g'];  // 各位に対応する接尾辞
+  const suffixes = ['y', 'b', 'p', 'br', 'g', 'w', 'bl'];  // 各位に対応する接尾辞
   for (let i = 0; i < numbers.length; i++) {
     const image = await loadImage("num/" + numbers[numbers.length - 1 - i] + suffixes[i] + '.png');
-    ctx.drawImage(image, xPosition, wholeNumPosition.y, numberSize.width, numberSize.height);
+    ctx.drawImage(image, xPosition, place1NumberPosition.y, numberSize.width, numberSize.height);
     xPosition -= numberSize.width + spacing;
   }
 }
