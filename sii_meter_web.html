@@ -20,20 +20,17 @@
 // 変数定義
 const numberSize = { width: 122, height: 186 };
 const backgroundSize = { width: 1358, height: 224 };
-//1の位の数字の"左上"の位置
+//1の位の数字の"左上"の位置（プロパティは後で再計算して更新する）
 const place1NumberPosition = { x: 1116, y: 30 };
 const spacing = 11;
-const number = parseInt(localStorage.getItem("workCount") || "0"); // ← ここを変更
+const number = parseInt(localStorage.getItem("workCount") || "0"); // 保持はLocalStorageから
+const rightEdgeWidth = 120; // 右の縁幅
 
 // Canvas要素とコンテキストの取得
 const canvas = document.getElementById('siiCanvas');
 const ctx = canvas.getContext('2d');
 
-// Canvasのサイズ設定
-canvas.width = backgroundSize.width;
-canvas.height = backgroundSize.height;
-
-// 画像を読み込む関数
+// 画像を読み込む関数（Promiseで読み込み完了を待つ）
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -43,45 +40,97 @@ function loadImage(src) {
   });
 }
 
-// 数字画像と背景画像を描画する関数
+/**
+ * 描画処理：LocalStorageから現在の値を読み取り、
+ * 桁数に応じてキャンバスサイズ・配置を計算して描画します。
+ */
 async function drawImages() {
-  // 背景画像（黒）を描画
+  // LocalStorageの最新値を取得（クリック後の更新にも対応）
+  const currentNum = parseInt(localStorage.getItem("workCount") || "0");
+  const numbers = currentNum.toString().split('');
+  const digits = numbers.length;
+
+  // 入力の妥当性チェック（1〜7桁のみ許容）
+  if (digits === 0 || digits > 7) {
+    alert("桁数は1〜7桁の整数を入力してください。");
+    return;
+  }
+
+  // 画像サイズ定義（指示に従う）
+  const signboardSize = { width: 583, height: 224 };    // 看板画像
+  const numPlateSize  = { width: 774, height: 224 };    // 数字プレート画像
+  const canvasHeight = 224; // 高さは固定
+
+  // Canvas幅の計算
+  let canvasWidth;
+  if (digits >= 6) {
+    canvasWidth = signboardSize.width + digits * numberSize.width + (digits - 1) * spacing + rightEdgeWidth;
+  } else {
+    canvasWidth = signboardSize.width + 5 * numberSize.width + 4 * spacing + rightEdgeWidth;
+  }
+
+  // Canvasサイズを設定（サイズ変更があれば place1NumberPosition を再計算）
+  canvas.width = canvasWidth;
+  canvas.height = canvasHeight;
+
+  // place1NumberPosition の再計算（1の位の左上座標）
+  place1NumberPosition.x = canvasWidth - rightEdgeWidth - numberSize.width;
+  place1NumberPosition.y = 30;
+
+  // 全体を黒で塗りつぶす
   ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, backgroundSize.width, backgroundSize.height);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 背景画像を描画
-  const bg_local = 'bg/sii-meter3.1.png';
-  const bg_remote = 'https://drive.google.com/file/d/1LwsyH3b6JPtY5PTz3Hsf01uf9cg-xoSQ/view?usp=drive_link';
-  const image = await loadImage(bg_local);
-  ctx.drawImage(image, 0, 0, backgroundSize.width, backgroundSize.height);
+  // 看板画像を貼りつけ（0,0）
+  const signboardImg = await loadImage('bg/bg_signboard.png');
+  ctx.drawImage(signboardImg, 0, 0, signboardSize.width, signboardSize.height);
 
-  // 整数を文字列に変換し、各文字（数字）に対して処理
-  const numbers = number.toString().split('');
+  // 数字プレート画像を貼りつけ
+  let numPlateX;
+  if (digits >= 6) {
+    numPlateX = signboardSize.width + (digits - 5) * (numberSize.width + spacing);
+  } else {
+    numPlateX = signboardSize.width;
+  }
+  const numPlateImg = await loadImage('bg/bg_num_plate.png');
+  ctx.drawImage(numPlateImg, numPlateX, 0, numPlateSize.width, numPlateSize.height);
+
+  // 数字画像を貼り付ける（右端から左へ、1の位から順）
   let xPosition = place1NumberPosition.x;
-
-  const suffixes = ['y', 'b', 'p', 'br', 'g', 'w', 'bl'];  // 各位に対応する接尾辞
-  for (let i = 0; i < numbers.length; i++) {
-    const image = await loadImage("num/" + numbers[numbers.length - 1 - i] + suffixes[i] + '.png');
-    ctx.drawImage(image, xPosition, place1NumberPosition.y, numberSize.width, numberSize.height);
+  const suffixes = ['y', 'b', 'p', 'br', 'g', 'w', 'bl'];  // 各位に対応する接尾辞（既存を踏襲）
+  for (let i = 0; i < digits; i++) {
+    const digitChar = numbers[digits - 1 - i];
+    const img = await loadImage("num/" + digitChar + suffixes[i] + ".png");
+    ctx.drawImage(img, xPosition, place1NumberPosition.y, numberSize.width, numberSize.height);
     xPosition -= numberSize.width + spacing;
   }
 }
 
-// 画像描画の実行
+// 初回描画
 drawImages().catch(console.error);
 
 // 画面クリックで入力フォームを表示し、workCountを更新・保存
-document.body.addEventListener("click", () => {
-  const input = prompt("お仕事回数を入力してください（整数）:");
+document.body.addEventListener("click", async (ev) => {
+  // promptで入力を受け取る（最小限のUIで対応）
+  const input = prompt("お仕事回数を入力してください（1〜7桁の整数）:");
   const parsed = parseInt(input);
-  if (!isNaN(parsed) && parsed >= 0) {
-    localStorage.setItem("workCount", parsed.toString());
-    location.reload(); // 再描画のためリロード
-  } else if (input !== null) {
+  if (input === null) return; // キャンセルされた場合は何もしない
+  if (isNaN(parsed) || parsed < 0) {
     alert("無効な値です。0以上の整数を入力してください。");
+    return;
   }
-});
+  const newDigits = parsed.toString().length;
+  if (newDigits > 7) {
+    alert("桁数は1〜7桁の整数を入力してください。");
+    return;
+  }
 
+  // 保存
+  localStorage.setItem("workCount", parsed.toString());
+
+  // 桁数が変化した場合も含めて再描画する（drawImagesが内部でcanvasサイズを再計算）
+  drawImages().catch(console.error);
+});
 </script>
 </body>
 </html>
